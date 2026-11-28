@@ -65,34 +65,36 @@ def jacobian(mesh, quad, params, u, w, p, u_old, w_old, coords_old, delta_t):
         for pp in range(n_Gaussian_Q):
             det_Je[pp] = x_e @ T[pp] @ z_e
 
+        Tx, Tz = T @ x_e, T @ z_e
+
         # derivative of Mx
         for ii in range(6):
             for jj in range(6):
                 for kk in range(6):
                     for pp in range(n_Gaussian_Q):
                         # w.r.t u
-                        diff_u_Mx[nodes[ii], nodes[jj]] += Re * u_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * (T[pp, kk] @ z_e)
-                        diff_u_Mx[nodes[ii], nodes[jj]] += Re * u_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[kk, pp] * (T[pp, jj] @ z_e)
-                        diff_u_Mx[nodes[ii], nodes[jj]] -= Re * x_dot_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[kk, pp] * (T[pp, jj] @ z_e)
-                        diff_u_Mx[nodes[ii], nodes[jj]] -= Re * w_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[kk, pp] * (T[pp, jj] @ x_e)
-                        diff_u_Mx[nodes[ii], nodes[jj]] += Re * z_dot_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[kk, pp] * (T[pp, jj] @ x_e)
+                        diff_u_Mx[nodes[ii], nodes[jj]] += Re * u_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * Tz[pp, kk]
+                        diff_u_Mx[nodes[ii], nodes[jj]] += Re * u_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[kk, pp] * Tz[pp, jj]
+                        diff_u_Mx[nodes[ii], nodes[jj]] -= Re * x_dot_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[kk, pp] * Tz[pp, jj]
+                        diff_u_Mx[nodes[ii], nodes[jj]] -= Re * w_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[kk, pp] * Tx[pp, jj]
+                        diff_u_Mx[nodes[ii], nodes[jj]] += Re * z_dot_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[kk, pp] * Tx[pp, jj]
 
                         # w.r.t w
-                        diff_w_Mx[nodes[ii], nodes[jj]] -= Re * u_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * T[pp, kk] @ x_e
+                        diff_w_Mx[nodes[ii], nodes[jj]] -= Re * u_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * Tx[pp, kk]
                         
                 # terms without kk
                 for pp in range(n_Gaussian_Q):
                     # w.r.t u
                     diff_u_Mx[nodes[ii], nodes[jj]] += Re  / delta_t * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * det_Je[pp]
-                    diff_u_Mx[nodes[ii], nodes[jj]] += 2 *  W_G[pp] * (T[pp, ii] @ z_e) * (T[pp, jj] @ z_e) / det_Je[pp]
-                    diff_u_Mx[nodes[ii], nodes[jj]] += W_G[pp] * (T[pp, ii] @ x_e) * (T[pp, jj] @ x_e) / det_Je[pp]
+                    diff_u_Mx[nodes[ii], nodes[jj]] += 2 *  W_G[pp] * Tz[pp, ii] * Tz[pp, jj] / det_Je[pp]
+                    diff_u_Mx[nodes[ii], nodes[jj]] += W_G[pp] * Tx[pp, ii] * Tx[pp, jj] / det_Je[pp]
                     # w.r.t w
-                    diff_w_Mx[nodes[ii], nodes[jj]] -= W_G[pp] * (T[pp, ii] @ x_e) * (T[pp, jj] @ z_e) / det_Je[pp]
+                    diff_w_Mx[nodes[ii], nodes[jj]] -= W_G[pp] * Tx[pp, ii] * Tz[pp, jj] / det_Je[pp]
                     
             for jj in range(3):
                 for pp in range(n_Gaussian_Q):
                     # w.r.t p
-                    diff_p_Mx[nodes[ii], mesh.loc_to_glob_p[ee, jj]] -= W_G[pp] * psi_G[jj, pp] * (T[pp, ii] @ z_e)
+                    diff_p_Mx[nodes[ii], mesh.loc_to_glob_p[ee, jj]] -= W_G[pp] * psi_G[jj, pp] * Tz[pp, ii]
 
         # w.r.t h
         '''
@@ -111,7 +113,9 @@ def jacobian(mesh, quad, params, u, w, p, u_old, w_old, coords_old, delta_t):
         end
         '''
         spine_e = spine[nodes]
-        for qq in range(1, mesh.n_spines - 1):  # skip the first and the last spines because they're fixed
+        for qq in np.unique(spine_e):
+            if qq == 0 or qq == mesh.n_spines - 1: # skip the first and the last spines because they're fixed
+                continue 
             diff_hq_z_e = diff_h_z_e * (spine_e == qq)
             diff_det_Je = np.array([x_e @ T[pp] @ diff_hq_z_e for pp in range(n_Gaussian_Q)])
 
@@ -120,17 +124,17 @@ def jacobian(mesh, quad, params, u, w, p, u_old, w_old, coords_old, delta_t):
                     for kk in range(6):
                         for pp in range(n_Gaussian_Q):
                             diff_h_Mx[nodes[ii], qq - 1] += Re * u_e[jj] * u_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[kk, pp] * (T[pp, jj] @ diff_hq_z_e)
-                            diff_h_Mx[nodes[ii], qq - 1] += Re / delta_t * diff_hq_z_e[jj] * u_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * (T[pp, kk] @ x_e)
+                            diff_h_Mx[nodes[ii], qq - 1] += Re / delta_t * diff_hq_z_e[jj] * u_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * Tx[pp, kk]
 
                     # terms without kk
                     for pp in range(n_Gaussian_Q):
                         diff_h_Mx[nodes[ii], qq - 1] += Re * u_dot_e[jj] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * diff_det_Je[pp]
-                        diff_h_Mx[nodes[ii], qq - 1] += 2 * u_e[jj] * W_G[pp] * (T[pp, ii] @ diff_hq_z_e) * (T[pp, jj] @ z_e) / det_Je[pp]
-                        diff_h_Mx[nodes[ii], qq - 1] += 2 * u_e[jj] * W_G[pp] * (T[pp, ii] @ z_e) * (T[pp, jj] @ diff_hq_z_e) / det_Je[pp]
-                        diff_h_Mx[nodes[ii], qq - 1] -= 2 * u_e[jj] * W_G[pp] * (T[pp, ii] @ z_e) * (T[pp, jj] @ z_e) * diff_det_Je[pp] / (det_Je[pp])**2
-                        diff_h_Mx[nodes[ii], qq - 1] -= u_e[jj] * W_G[pp] * (T[pp, ii] @ x_e) * (T[pp, jj] @ x_e) * diff_det_Je[pp] / det_Je[pp]**2
-                        diff_h_Mx[nodes[ii], qq - 1] -= w_e[jj] * W_G[pp] * (T[pp, ii] @ x_e) * (T[pp, jj] @ diff_hq_z_e) / det_Je[pp]
-                        diff_h_Mx[nodes[ii], qq - 1] += w_e[jj] * W_G[pp] * (T[pp, ii] @ x_e) * (T[pp, jj] @ z_e) * diff_det_Je[pp] / (det_Je[pp])**2
+                        diff_h_Mx[nodes[ii], qq - 1] += 2 * u_e[jj] * W_G[pp] * (T[pp, ii] @ diff_hq_z_e) * Tz[pp, jj] / det_Je[pp]
+                        diff_h_Mx[nodes[ii], qq - 1] += 2 * u_e[jj] * W_G[pp] * Tz[pp, ii] * (T[pp, jj] @ diff_hq_z_e) / det_Je[pp]
+                        diff_h_Mx[nodes[ii], qq - 1] -= 2 * u_e[jj] * W_G[pp] * Tz[pp, ii] * Tz[pp, jj] * diff_det_Je[pp] / (det_Je[pp])**2
+                        diff_h_Mx[nodes[ii], qq - 1] -= u_e[jj] * W_G[pp] * Tx[pp, ii] * Tx[pp, jj] * diff_det_Je[pp] / det_Je[pp]**2
+                        diff_h_Mx[nodes[ii], qq - 1] -= w_e[jj] * W_G[pp] * Tx[pp, ii] * (T[pp, jj] @ diff_hq_z_e) / det_Je[pp]
+                        diff_h_Mx[nodes[ii], qq - 1] += w_e[jj] * W_G[pp] * Tx[pp, ii] * Tz[pp, jj] * diff_det_Je[pp] / (det_Je[pp])**2
 
                 for jj in range(3):
                     for pp in range(n_Gaussian_Q):
@@ -143,29 +147,31 @@ def jacobian(mesh, quad, params, u, w, p, u_old, w_old, coords_old, delta_t):
                 for kk in range(6):
                     for pp in range(n_Gaussian_Q):
                         # w.r.t u
-                        diff_u_Mz[nodes[ii], nodes[jj]] += Re * w_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * T[pp, kk] @ z_e
+                        diff_u_Mz[nodes[ii], nodes[jj]] += Re * w_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * Tz[pp, kk]
 
                         # w.r.t w
-                        diff_w_Mz[nodes[ii], nodes[jj]] += Re * u_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[kk, pp] * (T[pp, jj] @ z_e)
-                        diff_w_Mz[nodes[ii], nodes[jj]] -= Re * x_dot_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[kk, pp] * (T[pp, jj] @ z_e)
-                        diff_w_Mz[nodes[ii], nodes[jj]] -= Re * w_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * (T[pp, kk] @ x_e)
-                        diff_w_Mz[nodes[ii], nodes[jj]] -= Re * w_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[kk, pp] * (T[pp, jj] @ x_e)
-                        diff_w_Mz[nodes[ii], nodes[jj]] += Re * z_dot_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[kk, pp] * (T[pp, jj] @ x_e)
+                        diff_w_Mz[nodes[ii], nodes[jj]] += Re * u_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[kk, pp] * Tz[pp, jj]
+                        diff_w_Mz[nodes[ii], nodes[jj]] -= Re * x_dot_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[kk, pp] * Tz[pp, jj]
+                        diff_w_Mz[nodes[ii], nodes[jj]] -= Re * w_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * Tx[pp, kk]
+                        diff_w_Mz[nodes[ii], nodes[jj]] -= Re * w_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[kk, pp] * Tx[pp, jj]
+                        diff_w_Mz[nodes[ii], nodes[jj]] += Re * z_dot_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[kk, pp] * Tx[pp, jj]
 
                 # terms without kk
                 for pp in range(n_Gaussian_Q):
-                    diff_u_Mz[nodes[ii], nodes[jj]] -= W_G[pp] * (T[pp, ii] @ z_e) * (T[pp, jj] @ x_e) / det_Je[pp]
+                    diff_u_Mz[nodes[ii], nodes[jj]] -= W_G[pp] * Tz[pp, ii] * Tx[pp, jj] / det_Je[pp]
                     diff_w_Mz[nodes[ii], nodes[jj]] += Re  / delta_t * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * det_Je[pp]
-                    diff_w_Mz[nodes[ii], nodes[jj]] += 2 *  W_G[pp] * (T[pp, ii] @ x_e) * (T[pp, jj] @ x_e) / det_Je[pp]
-                    diff_w_Mz[nodes[ii], nodes[jj]] += W_G[pp] * (T[pp, ii] @ z_e) * (T[pp, jj] @ z_e) / det_Je[pp]
+                    diff_w_Mz[nodes[ii], nodes[jj]] += 2 *  W_G[pp] * Tx[pp, ii] * Tx[pp, jj] / det_Je[pp]
+                    diff_w_Mz[nodes[ii], nodes[jj]] += W_G[pp] * Tz[pp, ii] * Tz[pp, jj] / det_Je[pp]
 
             for jj in range(3):
                 for pp in range(n_Gaussian_Q):
                     # w.r.t p
-                    diff_p_Mz[nodes[ii], mesh.loc_to_glob_p[ee, jj]] += W_G[pp] * psi_G[jj, pp] * (T[pp, ii] @ x_e)
+                    diff_p_Mz[nodes[ii], mesh.loc_to_glob_p[ee, jj]] += W_G[pp] * psi_G[jj, pp] * Tx[pp, ii]
 
         # w.r.t h
-        for qq in range(1, mesh.n_spines - 1):
+        for qq in np.unique(spine_e):
+            if qq == 0 or qq == mesh.n_spines - 1:
+                continue 
             diff_hq_z_e = diff_h_z_e * (spine_e == qq)
             diff_det_Je = np.array([x_e @ T[pp] @ diff_hq_z_e for pp in range(n_Gaussian_Q)])
 
@@ -174,17 +180,17 @@ def jacobian(mesh, quad, params, u, w, p, u_old, w_old, coords_old, delta_t):
                     for kk in range(6):
                         for pp in range(n_Gaussian_Q):
                             diff_h_Mz[nodes[ii], qq - 1] += Re * u_e[jj] * w_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * (T[pp, kk] @ diff_hq_z_e)
-                            diff_h_Mz[nodes[ii], qq - 1] += Re / delta_t * diff_hq_z_e[jj] * w_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * (T[pp, kk] @ x_e)
+                            diff_h_Mz[nodes[ii], qq - 1] += Re / delta_t * diff_hq_z_e[jj] * w_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * Tx[pp, kk]
 
                     # terms without kk
                     for pp in range(n_Gaussian_Q):
                         diff_h_Mz[nodes[ii], qq - 1] += Re * w_dot_e[jj] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * diff_det_Je[pp]
-                        diff_h_Mz[nodes[ii], qq - 1] -= 2 * w_e[jj] * W_G[pp] * (T[pp, ii] @ x_e) * (T[pp, jj] @ x_e) * diff_det_Je[pp] / (det_Je[pp])**2
-                        diff_h_Mz[nodes[ii], qq - 1] -= u_e[jj] * W_G[pp] * (T[pp, ii] @ diff_hq_z_e) * (T[pp, jj] @ x_e) / det_Je[pp]
-                        diff_h_Mz[nodes[ii], qq - 1] += u_e[jj] * W_G[pp] * (T[pp, ii] @ z_e) * (T[pp, jj] @ x_e) * diff_det_Je[pp] / (det_Je[pp])**2
-                        diff_h_Mz[nodes[ii], qq - 1] += w_e[jj] * W_G[pp] * (T[pp, ii] @ diff_hq_z_e) * (T[pp, jj] @ z_e) / det_Je[pp]
-                        diff_h_Mz[nodes[ii], qq - 1] += w_e[jj] * W_G[pp] * (T[pp, ii] @ z_e) * (T[pp, jj] @ diff_hq_z_e) / det_Je[pp]
-                        diff_h_Mz[nodes[ii], qq - 1] -= w_e[jj] * W_G[pp] * (T[pp, ii] @ z_e) * (T[pp, jj] @ z_e) * diff_det_Je[pp] / (det_Je[pp])**2
+                        diff_h_Mz[nodes[ii], qq - 1] -= 2 * w_e[jj] * W_G[pp] * Tx[pp, ii] * Tx[pp, jj] * diff_det_Je[pp] / (det_Je[pp])**2
+                        diff_h_Mz[nodes[ii], qq - 1] -= u_e[jj] * W_G[pp] * (T[pp, ii] @ diff_hq_z_e) * Tx[pp, jj] / det_Je[pp]
+                        diff_h_Mz[nodes[ii], qq - 1] += u_e[jj] * W_G[pp] * Tz[pp, ii] * Tx[pp, jj] * diff_det_Je[pp] / (det_Je[pp])**2
+                        diff_h_Mz[nodes[ii], qq - 1] += w_e[jj] * W_G[pp] * (T[pp, ii] @ diff_hq_z_e) * Tz[pp, jj] / det_Je[pp]
+                        diff_h_Mz[nodes[ii], qq - 1] += w_e[jj] * W_G[pp] * Tz[pp, ii] * (T[pp, jj] @ diff_hq_z_e) / det_Je[pp]
+                        diff_h_Mz[nodes[ii], qq - 1] -= w_e[jj] * W_G[pp] * Tz[pp, ii] * Tz[pp, jj] * diff_det_Je[pp] / (det_Je[pp])**2
 
                 # gravity
                 for pp in range(n_Gaussian_Q):
@@ -196,12 +202,14 @@ def jacobian(mesh, quad, params, u, w, p, u_old, w_old, coords_old, delta_t):
             for jj in range(6):
                 for pp in range(n_Gaussian_Q):
                     # w.r.t u
-                    diff_u_C[mesh.loc_to_glob_p[ee, ii], nodes[jj]] += W_G[pp] * psi_G[ii, pp] * T[pp, jj] @ z_e
+                    diff_u_C[mesh.loc_to_glob_p[ee, ii], nodes[jj]] += W_G[pp] * psi_G[ii, pp] * Tz[pp, jj]
                     # w.r.t w
-                    diff_w_C[mesh.loc_to_glob_p[ee, ii], nodes[jj]] -= W_G[pp] * psi_G[ii, pp] * T[pp, jj] @ x_e
+                    diff_w_C[mesh.loc_to_glob_p[ee, ii], nodes[jj]] -= W_G[pp] * psi_G[ii, pp] * Tx[pp, jj]
 
         # w.r.t h
-        for qq in range(1, mesh.n_spines - 1):
+        for qq in np.unique(spine_e):
+            if qq == 0 or qq == mesh.n_spines - 1:
+                continue 
             diff_hq_z_e = diff_h_z_e * (spine_e == qq)
 
             for ii in range(3):
@@ -234,7 +242,9 @@ def jacobian(mesh, quad, params, u, w, p, u_old, w_old, coords_old, delta_t):
 
         # line terms:
         spine_l = spine[nodes_1]
-        for qq in range(1, mesh.n_spines - 1):
+        for qq in np.unique(spine_l):
+            if qq == 0 or qq == mesh.n_spines - 1:
+                continue 
             diff_hq_z_l = diff_h_z[nodes_1] * (spine_l == qq)
             # derivative of diff_xi_z_l: matmul of shapes (1, 3) vector @ (3, 11) matrix = (1, 11) vector
             # derivative w.r.t hq at each quadrature point

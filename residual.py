@@ -37,7 +37,7 @@ def residual(mesh, quad, params, u, w, p, u_old, w_old, coords_old, delta_t):
         # derivatives
         u_dot_e, w_dot_e = (u_e - u_old[nodes]) / delta_t, (w_e - w_old[nodes]) / delta_t
 
-
+    
         det_Je = np.zeros(n_Gaussian_Q)
         for pp in range(n_Gaussian_Q):
             det_Je[pp] = x_e @ T[pp] @ z_e
@@ -49,30 +49,32 @@ def residual(mesh, quad, params, u, w, p, u_old, w_old, coords_old, delta_t):
                 for pp in range(n_Gaussian_Q):
                     Mx[nodes[ii]] += Re * u_dot_e[jj] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * det_Je[pp]
 
+        Tx, Tz = T @ x_e, T @ z_e
+
         # eqs. 99-100
         for ii in range(6):
             for jj in range(6):
                 for kk in range(6):
                     for pp in range(n_Gaussian_Q):
-                        Mx[nodes[ii]] += Re * u_e[jj] * u_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * (T[pp, kk] @ z_e)
-                        Mx[nodes[ii]] -= Re * x_dot_e[jj] * u_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * (T[pp, kk] @ z_e)
-                        Mx[nodes[ii]] += Re * w_e[jj] * u_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * (-T[pp, kk] @ x_e)
-                        Mx[nodes[ii]] -= Re * z_dot_e[jj] * u_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * (-T[pp, kk] @ x_e)
+                        Mx[nodes[ii]] += Re * u_e[jj] * u_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * Tz[pp, kk]
+                        Mx[nodes[ii]] -= Re * x_dot_e[jj] * u_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * Tz[pp, kk]
+                        Mx[nodes[ii]] += Re * w_e[jj] * u_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * (-Tx[pp, kk])
+                        Mx[nodes[ii]] -= Re * z_dot_e[jj] * u_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * (-Tx[pp, kk])
                         
 
         # eq. 104: pressure term
         for ii in range(6):
             for jj in range(3):
                 for pp in range(n_Gaussian_Q):
-                    Mx[nodes[ii]] -= p[mesh.loc_to_glob_p[ee, jj]] * W_G[pp] * psi_G[jj, pp] * (T[pp, ii] @ z_e)
+                    Mx[nodes[ii]] -= p[mesh.loc_to_glob_p[ee, jj]] * W_G[pp] * psi_G[jj, pp] * Tz[pp, ii]
 
         # eq. 101-103
         for ii in range(6):
             for jj in range(6):
                 for pp in range(n_Gaussian_Q):
-                    Mx[nodes[ii]] += 2 * u_e[jj] * W_G[pp] * (T[pp, ii] @ z_e) * (T[pp, jj] @ z_e) / det_Je[pp]
-                    Mx[nodes[ii]] += u_e[jj] * W_G[pp] * (T[pp, ii] @ x_e) * (T[pp, jj] @ x_e) / det_Je[pp]
-                    Mx[nodes[ii]] -= w_e[jj] * W_G[pp] * (T[pp, ii] @ x_e) * (T[pp, jj] @ z_e) / det_Je[pp]
+                    Mx[nodes[ii]] += 2 * u_e[jj] * W_G[pp] * Tz[pp, ii] * Tz[pp, jj]/ det_Je[pp]
+                    Mx[nodes[ii]] += u_e[jj] * W_G[pp] * Tx[pp, ii] * Tx[pp, jj] / det_Je[pp]
+                    Mx[nodes[ii]] -= w_e[jj] * W_G[pp] * Tx[pp, ii] * Tz[pp, jj] / det_Je[pp]
 
         
         # z-momentum residual bulk terms
@@ -87,24 +89,24 @@ def residual(mesh, quad, params, u, w, p, u_old, w_old, coords_old, delta_t):
             for jj in range(6):
                 for kk in range(6):
                     for pp in range(n_Gaussian_Q):
-                        Mz[nodes[ii]] += Re * u_e[jj] * w_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * (T[pp, kk] @ z_e)
-                        Mz[nodes[ii]] -= Re * x_dot_e[jj] * w_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * (T[pp, kk] @ z_e)
-                        Mz[nodes[ii]] += Re * w_e[jj] * w_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * (-T[pp, kk] @ x_e)
-                        Mz[nodes[ii]] -= Re * z_dot_e[jj] * w_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * (-T[pp, kk] @ x_e)
+                        Mz[nodes[ii]] += Re * u_e[jj] * w_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * Tz[pp, kk]
+                        Mz[nodes[ii]] -= Re * x_dot_e[jj] * w_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * Tz[pp, kk]
+                        Mz[nodes[ii]] += Re * w_e[jj] * w_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * (-Tx[pp, kk])
+                        Mz[nodes[ii]] -= Re * z_dot_e[jj] * w_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * (-Tx[pp, kk])
 
         # eq. 107: pressure term
         for ii in range(6):
             for jj in range(3):
                 for pp in range(n_Gaussian_Q):
-                    Mz[nodes[ii]] -= p[mesh.loc_to_glob_p[ee, jj]]  * W_G[pp] * psi_G[jj, pp] * (-T[pp, ii] @ x_e)
+                    Mz[nodes[ii]] -= p[mesh.loc_to_glob_p[ee, jj]]  * W_G[pp] * psi_G[jj, pp] * (-Tx[pp, ii])
 
         # eqs. 101-102 and eq. 106
         for ii in range(6):
             for jj in range(6):
                 for pp in range(n_Gaussian_Q):
-                    Mz[nodes[ii]] += 2 * w_e[jj] * W_G[pp] * (T[pp, ii] @ x_e) * (T[pp, jj] @ x_e) / det_Je[pp]
-                    Mz[nodes[ii]] -= u_e[jj] * W_G[pp] * (T[pp, ii] @ z_e) * (T[pp, jj] @ x_e) / det_Je[pp]
-                    Mz[nodes[ii]] += w_e[jj] * W_G[pp] * (T[pp, ii] @ z_e) * (T[pp, jj] @ z_e) / det_Je[pp]
+                    Mz[nodes[ii]] += 2 * w_e[jj] * W_G[pp] * Tx[pp, ii] * Tx[pp, jj] / det_Je[pp]
+                    Mz[nodes[ii]] -= u_e[jj] * W_G[pp] * Tz[pp, ii] * Tx[pp, jj] / det_Je[pp]
+                    Mz[nodes[ii]] += w_e[jj] * W_G[pp] * Tz[pp, ii] * Tz[pp, jj] / det_Je[pp]
 
         # eq. 105: gravity term
         for ii in range(6):
@@ -116,8 +118,8 @@ def residual(mesh, quad, params, u, w, p, u_old, w_old, coords_old, delta_t):
         for ii in range(3):
             for jj in range(6):
                 for pp in range(n_Gaussian_Q):
-                    C[mesh.loc_to_glob_p[ee, ii]] += u_e[jj] * W_G[pp] * psi_G[ii, pp] * (T[pp, jj] @ z_e)
-                    C[mesh.loc_to_glob_p[ee, ii]] -= w_e[jj] * W_G[pp] * psi_G[ii, pp] * (T[pp, jj] @ x_e)
+                    C[mesh.loc_to_glob_p[ee, ii]] += u_e[jj] * W_G[pp] * psi_G[ii, pp] * Tz[pp, jj]
+                    C[mesh.loc_to_glob_p[ee, ii]] -= w_e[jj] * W_G[pp] * psi_G[ii, pp] * Tx[pp, jj]
 
     # line integral terms next
 
