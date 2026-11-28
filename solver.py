@@ -54,21 +54,22 @@ def loop(params, mesh, quad, n_steps=100, delta_t=1e-2, tol_R=1e-9, tol_err_base
             p[mesh.p_unknown] = x[lenU + lenW:lenU + lenW + lenP]
             z_surface[1:-1] = x[lenU + lenW + lenP:] - params['H'] # turn the depths into surface elevation by subtracting H
             # relocate mesh
+            prev = mesh.coords[:, 1]
             mesh.coordinates_matrix(z_surface)
             # updated residual
             R = residual(mesh, quad, params, u, w, p, u_old, w_old, coords_old, delta_t)
 
             # calculate error again
-            norm_err1 = np.linalg.norm(correction[x == 0], ord=np.inf) if any(correction[x == 0]) else -float('inf')# absolute error
+            norm_err1 = np.linalg.norm(correction[x == 0], ord=np.inf) if any(correction[x == 0]) else -float('inf') # absolute error
             norm_err2 = np.linalg.norm(correction[x != 0] / x[x != 0], ord=np.inf) # relative error
             norm_err = max(norm_err1, norm_err2)
             norm_R = np.linalg.norm(R, ord=np.inf) # largest error
-            print(f't = {time}; step; attempt = {attempt}; residual = {norm_R:.2e}; error = {norm_err:.2e}')
+            print(f't = {time}; attempt = {attempt}; residual = {norm_R:.2e}; error = {norm_err:.2e}')
         print('--------------------')
 
         # update the time step and coordinates and unknown values
         time += delta_t
-        mesh.plot(labels=False, title=f't = {time:.2f}', filename=f'frames/step_{step:03d}.png')
+        mesh.plot(labels=False, title=f't = {time:.2f}', step = step, filename=f'frames/step_{step:03d}.png')
         u_old, w_old, coords_old = u.copy(), w.copy(), mesh.coords.copy()
 
     return u, w, p, z_surface

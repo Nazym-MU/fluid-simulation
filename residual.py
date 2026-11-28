@@ -44,82 +44,51 @@ def residual(mesh, quad, params, u, w, p, u_old, w_old, coords_old, delta_t):
 
         # x-momentum residual bulk terms
         # eq. 98
-        for ii in range(6):
-            for jj in range(6):
-                for pp in range(n_Gaussian_Q):
-                    Mx[nodes[ii]] += Re * u_dot_e[jj] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * det_Je[pp]
+        Mx[nodes] += Re * np.einsum('j,p,ip,jp,p->i', u_dot_e, W_G, phi_G, phi_G, det_Je)
 
         Tx, Tz = T @ x_e, T @ z_e
 
         # eqs. 99-100
-        for ii in range(6):
-            for jj in range(6):
-                for kk in range(6):
-                    for pp in range(n_Gaussian_Q):
-                        Mx[nodes[ii]] += Re * u_e[jj] * u_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * Tz[pp, kk]
-                        Mx[nodes[ii]] -= Re * x_dot_e[jj] * u_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * Tz[pp, kk]
-                        Mx[nodes[ii]] += Re * w_e[jj] * u_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * (-Tx[pp, kk])
-                        Mx[nodes[ii]] -= Re * z_dot_e[jj] * u_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * (-Tx[pp, kk])
-                        
+        Mx[nodes] += Re * np.einsum('j,k,p,ip,jp,pk->i', u_e, u_e, W_G, phi_G, phi_G, Tz)
+        Mx[nodes] -= Re * np.einsum('j,k,p,ip,jp,pk->i', x_dot_e, u_e, W_G, phi_G, phi_G, Tz)
+        Mx[nodes] += Re * np.einsum('j,k,p,ip,jp,pk->i', w_e, u_e, W_G, phi_G, phi_G, -Tx)
+        Mx[nodes] -= Re * np.einsum('j,k,p,ip,jp,pk->i', z_dot_e, u_e, W_G, phi_G, phi_G, -Tx)
 
         # eq. 104: pressure term
-        for ii in range(6):
-            for jj in range(3):
-                for pp in range(n_Gaussian_Q):
-                    Mx[nodes[ii]] -= p[mesh.loc_to_glob_p[ee, jj]] * W_G[pp] * psi_G[jj, pp] * Tz[pp, ii]
+        Mx[nodes] -= np.einsum('j,p,jp,pi->i', p[mesh.loc_to_glob_p[ee]], W_G, psi_G, Tz)
 
         # eq. 101-103
-        for ii in range(6):
-            for jj in range(6):
-                for pp in range(n_Gaussian_Q):
-                    Mx[nodes[ii]] += 2 * u_e[jj] * W_G[pp] * Tz[pp, ii] * Tz[pp, jj]/ det_Je[pp]
-                    Mx[nodes[ii]] += u_e[jj] * W_G[pp] * Tx[pp, ii] * Tx[pp, jj] / det_Je[pp]
-                    Mx[nodes[ii]] -= w_e[jj] * W_G[pp] * Tx[pp, ii] * Tz[pp, jj] / det_Je[pp]
+        Mx[nodes] += 2 * np.einsum('j,p,pi,pj,p->i', u_e, W_G, Tz, Tz, 1/det_Je)
+        Mx[nodes] += np.einsum('j,p,pi,pj,p->i', u_e, W_G, Tx, Tx, 1/det_Je)
+        Mx[nodes] -= np.einsum('j,p,pi,pj,p->i', w_e, W_G, Tx, Tz, 1/det_Je)
 
         
         # z-momentum residual bulk terms
         # eq. 98
-        for ii in range(6):
-            for jj in range(6):
-                for pp in range(n_Gaussian_Q):
-                    Mz[nodes[ii]] += Re * w_dot_e[jj] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * det_Je[pp]
+        Mz[nodes] += Re * np.einsum('j,p,ip,jp,p->i', w_dot_e, W_G, phi_G, phi_G, det_Je)
 
         # eqs. 99-100
-        for ii in range(6):
-            for jj in range(6):
-                for kk in range(6):
-                    for pp in range(n_Gaussian_Q):
-                        Mz[nodes[ii]] += Re * u_e[jj] * w_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * Tz[pp, kk]
-                        Mz[nodes[ii]] -= Re * x_dot_e[jj] * w_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * Tz[pp, kk]
-                        Mz[nodes[ii]] += Re * w_e[jj] * w_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * (-Tx[pp, kk])
-                        Mz[nodes[ii]] -= Re * z_dot_e[jj] * w_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * (-Tx[pp, kk])
+        Mz[nodes] += Re * np.einsum('j,k,p,ip,jp,pk->i', u_e, w_e, W_G, phi_G, phi_G, Tz)
+        Mz[nodes] -= Re * np.einsum('j,k,p,ip,jp,pk->i', x_dot_e, w_e, W_G, phi_G, phi_G, Tz)
+        Mz[nodes] += Re * np.einsum('j,k,p,ip,jp,pk->i', w_e, w_e, W_G, phi_G, phi_G, -Tx)
+        Mz[nodes] -= Re * np.einsum('j,k,p,ip,jp,pk->i', z_dot_e, w_e, W_G, phi_G, phi_G, -Tx)
 
         # eq. 107: pressure term
-        for ii in range(6):
-            for jj in range(3):
-                for pp in range(n_Gaussian_Q):
-                    Mz[nodes[ii]] -= p[mesh.loc_to_glob_p[ee, jj]]  * W_G[pp] * psi_G[jj, pp] * (-Tx[pp, ii])
+        Mz[nodes] -= np.einsum('j,p,jp,pi->i', p[mesh.loc_to_glob_p[ee]], W_G, psi_G, -Tx)
 
         # eqs. 101-102 and eq. 106
-        for ii in range(6):
-            for jj in range(6):
-                for pp in range(n_Gaussian_Q):
-                    Mz[nodes[ii]] += 2 * w_e[jj] * W_G[pp] * Tx[pp, ii] * Tx[pp, jj] / det_Je[pp]
-                    Mz[nodes[ii]] -= u_e[jj] * W_G[pp] * Tz[pp, ii] * Tx[pp, jj] / det_Je[pp]
-                    Mz[nodes[ii]] += w_e[jj] * W_G[pp] * Tz[pp, ii] * Tz[pp, jj] / det_Je[pp]
+        Mz[nodes] += 2 * np.einsum('j,p,pi,pj,p->i', w_e, W_G, Tx, Tx, 1/det_Je)
+        Mz[nodes] -= np.einsum('j,p,pi,pj,p->i', u_e, W_G, Tz, Tx, 1/det_Je)
+        Mz[nodes] += np.einsum('j,p,pi,pj,p->i', w_e, W_G, Tz, Tz, 1/det_Je)
+
 
         # eq. 105: gravity term
-        for ii in range(6):
-            for pp in range(n_Gaussian_Q):
-                Mz[nodes[ii]] += St * W_G[pp] * phi_G[ii, pp] * det_Je[pp]
+        Mz[nodes] += St * np.einsum('p,ip,p->i', W_G, phi_G, det_Je)
 
         # Continuity residual bulk terms
         # eq. 67 and the approximation in eqs. 108-109
-        for ii in range(3):
-            for jj in range(6):
-                for pp in range(n_Gaussian_Q):
-                    C[mesh.loc_to_glob_p[ee, ii]] += u_e[jj] * W_G[pp] * psi_G[ii, pp] * Tz[pp, jj]
-                    C[mesh.loc_to_glob_p[ee, ii]] -= w_e[jj] * W_G[pp] * psi_G[ii, pp] * Tx[pp, jj]
+        C[mesh.loc_to_glob_p[ee]] += np.einsum('j,p,ip,pj->i', u_e, W_G, psi_G, Tz)
+        C[mesh.loc_to_glob_p[ee]] -= np.einsum('j,p,ip,pj->i', w_e, W_G, psi_G, Tx)
 
     # line integral terms next
 
@@ -140,27 +109,17 @@ def residual(mesh, quad, params, u, w, p, u_old, w_old, coords_old, delta_t):
             J_le_1[pp] = np.sqrt(diff_xi_x_l[pp]**2 + diff_xi_z_l[pp]**2)
 
 
-        # x-momentum residual
-        # eq. 122
-        for ii in range(3):
-            for pp in range(n_lGaussian_Q):
-                Mx[nodes_1[ii]] += 1/Ca * W_lG[pp] * diff_xi_x_l[pp] * diff_xi_phi1_lG[ii, pp] / J_le_1[pp]
-
-        # z-momentum residual
-        # eq. 123
-        for ii in range(3):
-            for pp in range(n_lGaussian_Q):
-                Mz[nodes_1[ii]] += 1/Ca * W_lG[pp] * diff_xi_z_l[pp] * diff_xi_phi1_lG[ii, pp] / J_le_1[pp]
+        # x-momentum and z-momentum residuals
+        # eqs. 122 and 123
+        Mx[nodes_1] += 1/Ca * np.einsum('p,p,ip,p->i', W_lG, diff_xi_x_l, diff_xi_phi1_lG, 1/J_le_1)
+        Mz[nodes_1] += 1/Ca * np.einsum('p,p,ip,p->i', W_lG, diff_xi_z_l, diff_xi_phi1_lG, 1/J_le_1)
 
         # KBC residual
         # eqs. 125-126
-        for ii in range(3):
-            for jj in range(3):
-                for pp in range(n_lGaussian_Q):
-                    K[nodes_1[ii]] -= u_le[jj] * W_lG[pp] * phi1_lG[ii, pp] * phi1_lG[jj, pp] * diff_xi_z_l[pp]
-                    K[nodes_1[ii]] += x_dot_le[jj] * W_lG[pp] * phi1_lG[ii, pp] * phi1_lG[jj, pp] * diff_xi_z_l[pp]
-                    K[nodes_1[ii]] += w_le[jj] * W_lG[pp] * phi1_lG[ii, pp] * phi1_lG[jj, pp] * diff_xi_x_l[pp]
-                    K[nodes_1[ii]] -= z_dot_le[jj] * W_lG[pp] * phi1_lG[ii, pp] * phi1_lG[jj, pp] * diff_xi_x_l[pp]
+        K[nodes_1] -= np.einsum('j,p,ip,jp,p->i', u_le, W_lG, phi1_lG, phi1_lG, diff_xi_z_l)
+        K[nodes_1] += np.einsum('j,p,ip,jp,p->i', x_dot_le, W_lG, phi1_lG, phi1_lG, diff_xi_z_l)
+        K[nodes_1] += np.einsum('j,p,ip,jp,p->i', w_le, W_lG, phi1_lG, phi1_lG, diff_xi_x_l)
+        K[nodes_1] -= np.einsum('j,p,ip,jp,p->i', z_dot_le, W_lG, phi1_lG, phi1_lG, diff_xi_x_l)
 
     # return the values for the unknown indices
     return np.concatenate([Mx[mesh.u_unknown], Mz[mesh.w_unknown], C, K[mesh.surface_unknown]])

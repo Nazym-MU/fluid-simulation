@@ -11,8 +11,8 @@ def main():
     mesh = Mesh(params)
     quad = quadrature()
     start = time.time()
-    loop(params, mesh, quad, n_steps=10)
-    print(f'Running 1 step: {time.time() - start}')
+    loop(params, mesh, quad, n_steps=100)
+    print(f'Running time: {time.time() - start} seconds')
     frames = [Image.open(f) for f in sorted(glob.glob('frames/step_*.png'))]
     frames[0].save('animation.gif', save_all=True, append_images=frames[1:], duration=100, loop=0)
 

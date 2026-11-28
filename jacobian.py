@@ -61,161 +61,95 @@ def jacobian(mesh, quad, params, u, w, p, u_old, w_old, coords_old, delta_t):
         # derivatives of velocities
         u_dot_e, w_dot_e = (u[nodes] - u_old[nodes]) / delta_t, (w[nodes] - w_old[nodes]) / delta_t
 
-        det_Je = np.zeros(n_Gaussian_Q)
-        for pp in range(n_Gaussian_Q):
-            det_Je[pp] = x_e @ T[pp] @ z_e
+        det_Je = np.einsum('i,pij,j->p', x_e, T, z_e)
 
         Tx, Tz = T @ x_e, T @ z_e
 
         # derivative of Mx
-        for ii in range(6):
-            for jj in range(6):
-                for kk in range(6):
-                    for pp in range(n_Gaussian_Q):
-                        # w.r.t u
-                        diff_u_Mx[nodes[ii], nodes[jj]] += Re * u_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * Tz[pp, kk]
-                        diff_u_Mx[nodes[ii], nodes[jj]] += Re * u_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[kk, pp] * Tz[pp, jj]
-                        diff_u_Mx[nodes[ii], nodes[jj]] -= Re * x_dot_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[kk, pp] * Tz[pp, jj]
-                        diff_u_Mx[nodes[ii], nodes[jj]] -= Re * w_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[kk, pp] * Tx[pp, jj]
-                        diff_u_Mx[nodes[ii], nodes[jj]] += Re * z_dot_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[kk, pp] * Tx[pp, jj]
-
-                        # w.r.t w
-                        diff_w_Mx[nodes[ii], nodes[jj]] -= Re * u_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * Tx[pp, kk]
-                        
-                # terms without kk
-                for pp in range(n_Gaussian_Q):
-                    # w.r.t u
-                    diff_u_Mx[nodes[ii], nodes[jj]] += Re  / delta_t * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * det_Je[pp]
-                    diff_u_Mx[nodes[ii], nodes[jj]] += 2 *  W_G[pp] * Tz[pp, ii] * Tz[pp, jj] / det_Je[pp]
-                    diff_u_Mx[nodes[ii], nodes[jj]] += W_G[pp] * Tx[pp, ii] * Tx[pp, jj] / det_Je[pp]
-                    # w.r.t w
-                    diff_w_Mx[nodes[ii], nodes[jj]] -= W_G[pp] * Tx[pp, ii] * Tz[pp, jj] / det_Je[pp]
-                    
-            for jj in range(3):
-                for pp in range(n_Gaussian_Q):
-                    # w.r.t p
-                    diff_p_Mx[nodes[ii], mesh.loc_to_glob_p[ee, jj]] -= W_G[pp] * psi_G[jj, pp] * Tz[pp, ii]
-
+        # w.r.t u
+        diff_u_Mx[np.ix_(nodes, nodes)] += Re / delta_t * np.einsum('p,ip,jp,p->ij', W_G, phi_G, phi_G, det_Je)
+        diff_u_Mx[np.ix_(nodes, nodes)] += Re * np.einsum('k,p,ip,jp,pk->ij', u_e, W_G, phi_G, phi_G, Tz)
+        diff_u_Mx[np.ix_(nodes, nodes)] += Re * np.einsum('k,p,ip,kp,pj->ij', u_e, W_G, phi_G, phi_G, Tz)
+        diff_u_Mx[np.ix_(nodes, nodes)] -= Re * np.einsum('k,p,ip,kp,pj->ij', x_dot_e, W_G, phi_G, phi_G, Tz)
+        diff_u_Mx[np.ix_(nodes, nodes)] -= Re * np.einsum('k,p,ip,kp,pj->ij', w_e, W_G, phi_G, phi_G, Tx)
+        diff_u_Mx[np.ix_(nodes, nodes)] += Re * np.einsum('k,p,ip,kp,pj->ij', z_dot_e, W_G, phi_G, phi_G, Tx)
+        diff_u_Mx[np.ix_(nodes, nodes)] += 2 * np.einsum('p,pi,pj,p->ij', W_G, Tz, Tz, 1/det_Je)
+        diff_u_Mx[np.ix_(nodes, nodes)] += np.einsum('p,pi,pj,p->ij', W_G, Tx, Tx, 1/det_Je)
+        # w.r.t w
+        diff_w_Mx[np.ix_(nodes, nodes)] -= Re * np.einsum('k,p,ip,jp,pk->ij', u_e, W_G, phi_G, phi_G, Tx)
+        diff_w_Mx[np.ix_(nodes, nodes)] -= np.einsum('p,pi,pj,p->ij', W_G, Tx, Tz, 1/det_Je)
+        # w.r.t p
+        diff_p_Mx[np.ix_(nodes, mesh.loc_to_glob_p[ee])] -= np.einsum('p,jp,pi->ij', W_G, psi_G, Tz)
         # w.r.t h
-        '''
-        %Find the derivative of each of the nodal positions with 
-        % respect to each of the spines that affect this particular 
-        %element
-        diff_h_r_e = zeros(6,n_s_e);
-        diff_h_z_e = zeros(6,n_s_e);
-        diff_h_r_e(:,1) = diff_h0_rz(l(ee,:),1);
-        diff_h_z_e(:,1) = diff_h0_rz(l(ee,:),2);
-        for qq = 2:n_s_e
-            for rr = el_s_loc_nodes{ee,qq}
-                diff_h_r_e(rr,qq) = diff_h_rz(l(ee,rr),1);
-                diff_h_z_e(rr,qq) = diff_h_rz(l(ee,rr),2);
-            end
-        end
-        '''
         spine_e = spine[nodes]
         for qq in np.unique(spine_e):
             if qq == 0 or qq == mesh.n_spines - 1: # skip the first and the last spines because they're fixed
                 continue 
             diff_hq_z_e = diff_h_z_e * (spine_e == qq)
-            diff_det_Je = np.array([x_e @ T[pp] @ diff_hq_z_e for pp in range(n_Gaussian_Q)])
+            diff_det_Je = x_e @ T @ diff_hq_z_e
+            T_diffz = T @ diff_hq_z_e
 
-            for ii in range(6):
-                for jj in range(6):
-                    for kk in range(6):
-                        for pp in range(n_Gaussian_Q):
-                            diff_h_Mx[nodes[ii], qq - 1] += Re * u_e[jj] * u_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[kk, pp] * (T[pp, jj] @ diff_hq_z_e)
-                            diff_h_Mx[nodes[ii], qq - 1] += Re / delta_t * diff_hq_z_e[jj] * u_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * Tx[pp, kk]
-
-                    # terms without kk
-                    for pp in range(n_Gaussian_Q):
-                        diff_h_Mx[nodes[ii], qq - 1] += Re * u_dot_e[jj] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * diff_det_Je[pp]
-                        diff_h_Mx[nodes[ii], qq - 1] += 2 * u_e[jj] * W_G[pp] * (T[pp, ii] @ diff_hq_z_e) * Tz[pp, jj] / det_Je[pp]
-                        diff_h_Mx[nodes[ii], qq - 1] += 2 * u_e[jj] * W_G[pp] * Tz[pp, ii] * (T[pp, jj] @ diff_hq_z_e) / det_Je[pp]
-                        diff_h_Mx[nodes[ii], qq - 1] -= 2 * u_e[jj] * W_G[pp] * Tz[pp, ii] * Tz[pp, jj] * diff_det_Je[pp] / (det_Je[pp])**2
-                        diff_h_Mx[nodes[ii], qq - 1] -= u_e[jj] * W_G[pp] * Tx[pp, ii] * Tx[pp, jj] * diff_det_Je[pp] / det_Je[pp]**2
-                        diff_h_Mx[nodes[ii], qq - 1] -= w_e[jj] * W_G[pp] * Tx[pp, ii] * (T[pp, jj] @ diff_hq_z_e) / det_Je[pp]
-                        diff_h_Mx[nodes[ii], qq - 1] += w_e[jj] * W_G[pp] * Tx[pp, ii] * Tz[pp, jj] * diff_det_Je[pp] / (det_Je[pp])**2
-
-                for jj in range(3):
-                    for pp in range(n_Gaussian_Q):
-                        diff_h_Mx[nodes[ii], qq - 1] -= p[mesh.loc_to_glob_p[ee, jj]] * W_G[pp] * psi_G[jj, pp] * T[pp, ii] @ diff_hq_z_e
+            diff_h_Mx[nodes, qq - 1] += Re * np.einsum('j,k,p,ip,kp,pj->i', u_e, u_e, W_G, phi_G, phi_G, T_diffz)
+            diff_h_Mx[nodes, qq - 1] += Re / delta_t * np.einsum('j,k,p,ip,jp,pk->i', diff_hq_z_e, u_e, W_G, phi_G, phi_G, Tx)
+            diff_h_Mx[nodes, qq - 1] += Re * np.einsum('j,p,ip,jp,p->i', u_dot_e, W_G, phi_G, phi_G, diff_det_Je)
+            diff_h_Mx[nodes, qq - 1] += 2 * np.einsum('j,p,pi,pj,p->i', u_e, W_G, T_diffz, Tz, 1/det_Je)
+            diff_h_Mx[nodes, qq - 1] += 2 * np.einsum('j,p,pi,pj,p->i', u_e, W_G, Tz, T_diffz, 1/det_Je)
+            diff_h_Mx[nodes, qq - 1] -= 2 * np.einsum('j,p,pi,pj,p,p,p->i', u_e, W_G, Tz, Tz, diff_det_Je, 1/det_Je, 1/det_Je)
+            diff_h_Mx[nodes, qq - 1] -= np.einsum('j,p,pi,pj,p,p,p->i', u_e, W_G, Tx, Tx, diff_det_Je, 1/det_Je, 1/det_Je)
+            diff_h_Mx[nodes, qq - 1] -= np.einsum('j,p,pi,pj,p->i', w_e, W_G, Tx, T_diffz, 1/det_Je)
+            diff_h_Mx[nodes, qq - 1] += np.einsum('j,p,pi,pj,p,p,p->i', w_e, W_G, Tx, Tz, diff_det_Je, 1/det_Je, 1/det_Je)
+            diff_h_Mx[nodes, qq - 1] -= np.einsum('j,p,jp,pi->i', p[mesh.loc_to_glob_p[ee]], W_G, psi_G, T_diffz)
 
 
         # derivative of Mz
-        for ii in range(6):
-            for jj in range(6):
-                for kk in range(6):
-                    for pp in range(n_Gaussian_Q):
-                        # w.r.t u
-                        diff_u_Mz[nodes[ii], nodes[jj]] += Re * w_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * Tz[pp, kk]
-
-                        # w.r.t w
-                        diff_w_Mz[nodes[ii], nodes[jj]] += Re * u_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[kk, pp] * Tz[pp, jj]
-                        diff_w_Mz[nodes[ii], nodes[jj]] -= Re * x_dot_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[kk, pp] * Tz[pp, jj]
-                        diff_w_Mz[nodes[ii], nodes[jj]] -= Re * w_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * Tx[pp, kk]
-                        diff_w_Mz[nodes[ii], nodes[jj]] -= Re * w_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[kk, pp] * Tx[pp, jj]
-                        diff_w_Mz[nodes[ii], nodes[jj]] += Re * z_dot_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[kk, pp] * Tx[pp, jj]
-
-                # terms without kk
-                for pp in range(n_Gaussian_Q):
-                    diff_u_Mz[nodes[ii], nodes[jj]] -= W_G[pp] * Tz[pp, ii] * Tx[pp, jj] / det_Je[pp]
-                    diff_w_Mz[nodes[ii], nodes[jj]] += Re  / delta_t * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * det_Je[pp]
-                    diff_w_Mz[nodes[ii], nodes[jj]] += 2 *  W_G[pp] * Tx[pp, ii] * Tx[pp, jj] / det_Je[pp]
-                    diff_w_Mz[nodes[ii], nodes[jj]] += W_G[pp] * Tz[pp, ii] * Tz[pp, jj] / det_Je[pp]
-
-            for jj in range(3):
-                for pp in range(n_Gaussian_Q):
-                    # w.r.t p
-                    diff_p_Mz[nodes[ii], mesh.loc_to_glob_p[ee, jj]] += W_G[pp] * psi_G[jj, pp] * Tx[pp, ii]
-
+        # w.r.t u
+        diff_u_Mz[np.ix_(nodes, nodes)] += Re * np.einsum('k,p,ip,jp,pk->ij', w_e, W_G, phi_G, phi_G, Tz)
+        diff_u_Mz[np.ix_(nodes, nodes)] -= np.einsum('p,pi,pj,p->ij', W_G, Tz, Tx, 1/det_Je)
+        # w.r.t w
+        diff_w_Mz[np.ix_(nodes, nodes)] += Re / delta_t * np.einsum('p,ip,jp,p->ij', W_G, phi_G, phi_G, det_Je)
+        diff_w_Mz[np.ix_(nodes, nodes)] += Re * np.einsum('k,p,ip,kp,pj->ij', u_e, W_G, phi_G, phi_G, Tz)
+        diff_w_Mz[np.ix_(nodes, nodes)] -= Re * np.einsum('k,p,ip,kp,pj->ij', x_dot_e, W_G, phi_G, phi_G, Tz)
+        diff_w_Mz[np.ix_(nodes, nodes)] -= Re * np.einsum('k,p,ip,jp,pk->ij', w_e, W_G, phi_G, phi_G, Tx)
+        diff_w_Mz[np.ix_(nodes, nodes)] -= Re * np.einsum('k,p,ip,kp,pj->ij', w_e, W_G, phi_G, phi_G, Tx)
+        diff_w_Mz[np.ix_(nodes, nodes)] += Re * np.einsum('k,p,ip,kp,pj->ij', z_dot_e, W_G, phi_G, phi_G, Tx)
+        diff_w_Mz[np.ix_(nodes, nodes)] += 2 * np.einsum('p,pi,pj,p->ij', W_G, Tx, Tx, 1/det_Je)
+        diff_w_Mz[np.ix_(nodes, nodes)] += np.einsum('p,pi,pj,p->ij', W_G, Tz, Tz, 1/det_Je)
+        # w.r.t p
+        diff_p_Mz[np.ix_(nodes, mesh.loc_to_glob_p[ee])] += np.einsum('p,jp,pi->ij', W_G, psi_G, Tx)
         # w.r.t h
         for qq in np.unique(spine_e):
             if qq == 0 or qq == mesh.n_spines - 1:
                 continue 
             diff_hq_z_e = diff_h_z_e * (spine_e == qq)
-            diff_det_Je = np.array([x_e @ T[pp] @ diff_hq_z_e for pp in range(n_Gaussian_Q)])
+            diff_det_Je = x_e @ T @ diff_hq_z_e
+            T_diffz = T @ diff_hq_z_e
 
-            for ii in range(6):
-                for jj in range(6):
-                    for kk in range(6):
-                        for pp in range(n_Gaussian_Q):
-                            diff_h_Mz[nodes[ii], qq - 1] += Re * u_e[jj] * w_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * (T[pp, kk] @ diff_hq_z_e)
-                            diff_h_Mz[nodes[ii], qq - 1] += Re / delta_t * diff_hq_z_e[jj] * w_e[kk] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * Tx[pp, kk]
-
-                    # terms without kk
-                    for pp in range(n_Gaussian_Q):
-                        diff_h_Mz[nodes[ii], qq - 1] += Re * w_dot_e[jj] * W_G[pp] * phi_G[ii, pp] * phi_G[jj, pp] * diff_det_Je[pp]
-                        diff_h_Mz[nodes[ii], qq - 1] -= 2 * w_e[jj] * W_G[pp] * Tx[pp, ii] * Tx[pp, jj] * diff_det_Je[pp] / (det_Je[pp])**2
-                        diff_h_Mz[nodes[ii], qq - 1] -= u_e[jj] * W_G[pp] * (T[pp, ii] @ diff_hq_z_e) * Tx[pp, jj] / det_Je[pp]
-                        diff_h_Mz[nodes[ii], qq - 1] += u_e[jj] * W_G[pp] * Tz[pp, ii] * Tx[pp, jj] * diff_det_Je[pp] / (det_Je[pp])**2
-                        diff_h_Mz[nodes[ii], qq - 1] += w_e[jj] * W_G[pp] * (T[pp, ii] @ diff_hq_z_e) * Tz[pp, jj] / det_Je[pp]
-                        diff_h_Mz[nodes[ii], qq - 1] += w_e[jj] * W_G[pp] * Tz[pp, ii] * (T[pp, jj] @ diff_hq_z_e) / det_Je[pp]
-                        diff_h_Mz[nodes[ii], qq - 1] -= w_e[jj] * W_G[pp] * Tz[pp, ii] * Tz[pp, jj] * diff_det_Je[pp] / (det_Je[pp])**2
-
-                # gravity
-                for pp in range(n_Gaussian_Q):
-                    diff_h_Mz[nodes[ii], qq - 1] += St * W_G[pp] * phi_G[ii, pp] * diff_det_Je[pp]
-
+            diff_h_Mz[nodes, qq - 1] += Re * np.einsum('j,k,p,ip,jp,pk->i', u_e, w_e, W_G, phi_G, phi_G, T_diffz)
+            diff_h_Mz[nodes, qq - 1] += Re / delta_t * np.einsum('j,k,p,ip,jp,pk->i', diff_hq_z_e, w_e, W_G, phi_G, phi_G, Tx)
+            diff_h_Mz[nodes, qq - 1] += Re * np.einsum('j,p,ip,jp,p->i', w_dot_e, W_G, phi_G, phi_G, diff_det_Je)
+            diff_h_Mz[nodes, qq - 1] -= 2 * np.einsum('j,p,pi,pj,p,p,p->i', w_e, W_G, Tx, Tx, diff_det_Je, 1/det_Je, 1/det_Je)
+            diff_h_Mz[nodes, qq - 1] -= np.einsum('j,p,pi,pj,p->i', u_e, W_G, T_diffz, Tx, 1/det_Je)
+            diff_h_Mz[nodes, qq - 1] += np.einsum('j,p,pi,pj,p,p,p->i', u_e, W_G, Tz, Tx, diff_det_Je, 1/det_Je, 1/det_Je)
+            diff_h_Mz[nodes, qq - 1] += np.einsum('j,p,pi,pj,p->i', w_e, W_G, T_diffz, Tz, 1/det_Je)
+            diff_h_Mz[nodes, qq - 1] += np.einsum('j,p,pi,pj,p->i', w_e, W_G, Tz, T_diffz, 1/det_Je)
+            diff_h_Mz[nodes, qq - 1] -= np.einsum('j,p,pi,pj,p,p,p->i', w_e, W_G, Tz, Tz, diff_det_Je, 1/det_Je, 1/det_Je)
+            # gravity
+            diff_h_Mz[nodes, qq - 1] += St * np.einsum('p,ip,p->i', W_G, phi_G, diff_det_Je)
 
         # derivative of C
-        for ii in range(3):
-            for jj in range(6):
-                for pp in range(n_Gaussian_Q):
-                    # w.r.t u
-                    diff_u_C[mesh.loc_to_glob_p[ee, ii], nodes[jj]] += W_G[pp] * psi_G[ii, pp] * Tz[pp, jj]
-                    # w.r.t w
-                    diff_w_C[mesh.loc_to_glob_p[ee, ii], nodes[jj]] -= W_G[pp] * psi_G[ii, pp] * Tx[pp, jj]
+        # w.r.t u
+        diff_u_C[np.ix_(mesh.loc_to_glob_p[ee], nodes)] += np.einsum('p,ip,pj->ij', W_G, psi_G, Tz)
+        # w.r.t w
+        diff_w_C[np.ix_(mesh.loc_to_glob_p[ee], nodes)] -= np.einsum('p,ip,pj->ij', W_G, psi_G, Tx)
 
         # w.r.t h
         for qq in np.unique(spine_e):
             if qq == 0 or qq == mesh.n_spines - 1:
                 continue 
             diff_hq_z_e = diff_h_z_e * (spine_e == qq)
+            T_diffz = T @ diff_hq_z_e
 
-            for ii in range(3):
-                for jj in range(6):
-                    for pp in range(n_Gaussian_Q):
-                        diff_h_C[mesh.loc_to_glob_p[ee, ii], qq - 1] += u_e[jj] * W_G[pp] * psi_G[ii, pp] * T[pp, jj] @ diff_hq_z_e
+            diff_h_C[mesh.loc_to_glob_p[ee], qq - 1] += np.einsum('j,p,ip,pj->i', u_e, W_G, psi_G, T_diffz)
 
     for ee in range(len(mesh.loc_to_glob_1)):
         nodes_1 = mesh.loc_to_glob_1[ee]
@@ -232,13 +166,10 @@ def jacobian(mesh, quad, params, u, w, p, u_old, w_old, coords_old, delta_t):
             J_le_1[pp] = np.sqrt(diff_xi_x_l[pp]**2 + diff_xi_z_l[pp]**2)
         
         # derivative of K
-        for ii in range(3):
-            for jj in range(3):
-                for pp in range(n_lGaussian_Q):
-                    # w.r.t u
-                    diff_u_K[nodes_1[ii], nodes_1[jj]] -= W_lG[pp] * phi1_lG[ii, pp] * phi1_lG[jj, pp] * diff_xi_z_l[pp]
-                    # w.r.t w
-                    diff_w_K[nodes_1[ii], nodes_1[jj]] += W_lG[pp] * phi1_lG[ii, pp] * phi1_lG[jj, pp] * diff_xi_x_l[pp]
+        # w.r.t u
+        diff_u_K[np.ix_(nodes_1, nodes_1)] -= np.einsum('p,ip,jp,p->ij', W_lG, phi1_lG, phi1_lG, diff_xi_z_l)
+        # w.r.t w
+        diff_w_K[np.ix_(nodes_1, nodes_1)] += np.einsum('p,ip,jp,p->ij', W_lG, phi1_lG, phi1_lG, diff_xi_x_l)
 
         # line terms:
         spine_l = spine[nodes_1]
@@ -252,18 +183,14 @@ def jacobian(mesh, quad, params, u, w, p, u_old, w_old, coords_old, delta_t):
             # derivative of J_l^1 w.r.t hq
             diff_hq_J_le_1 = diff_xi_z_l * diff_hq_diff_xi_z_l / J_le_1
 
-            for pp in range(n_lGaussian_Q):
-                for ii in range(3):
-                    # x momentum
-                    diff_h_Mx[nodes_1[ii], qq - 1] -= 1/Ca * W_lG[pp] * diff_xi_x_l[pp] * diff_hq_J_le_1[pp] / J_le_1[pp]**2 * diff_xi_phi1_lG[ii, pp]
-                    # z momentum
-                    diff_h_Mz[nodes_1[ii], qq - 1] += 1/Ca * W_lG[pp] * diff_hq_diff_xi_z_l[pp] / J_le_1[pp] * diff_xi_phi1_lG[ii, pp]
-                    diff_h_Mz[nodes_1[ii], qq - 1] -= 1/Ca * W_lG[pp] * diff_xi_z_l[pp] * diff_hq_J_le_1[pp] / J_le_1[pp]**2 * diff_xi_phi1_lG[ii, pp]
-                    # KBC
-                    for jj in range(3):
-                        diff_h_K[nodes_1[ii], qq - 1] -= u_le[jj] * W_lG[pp] * phi1_lG[ii, pp] * phi1_lG[jj, pp] * diff_hq_diff_xi_z_l[pp]
-                        diff_h_K[nodes_1[ii], qq - 1] -= 1/delta_t * (diff_hq_z_l[jj]) * W_lG[pp] * phi1_lG[ii, pp] * phi1_lG[jj, pp] * diff_xi_x_l[pp]
-
+            # x momentum
+            diff_h_Mx[nodes_1, qq - 1] -= 1/Ca * np.einsum('p,p,p,p,p,ip->i', W_lG, diff_xi_x_l, diff_hq_J_le_1, 1/J_le_1, 1/J_le_1, diff_xi_phi1_lG)
+            # z momentum
+            diff_h_Mz[nodes_1, qq - 1] += 1/Ca * np.einsum('p,p,p,ip->i', W_lG, diff_hq_diff_xi_z_l, 1/J_le_1, diff_xi_phi1_lG)
+            diff_h_Mz[nodes_1, qq - 1] -= 1/Ca * np.einsum('p,p,p,p,p,ip->i', W_lG, diff_xi_z_l, diff_hq_J_le_1, 1/J_le_1, 1/J_le_1, diff_xi_phi1_lG)
+            # KBC
+            diff_h_K[nodes_1, qq - 1] -= np.einsum('j,p,ip,jp,p->i', u_le, W_lG, phi1_lG, phi1_lG, diff_hq_diff_xi_z_l)
+            diff_h_K[nodes_1, qq - 1] -= 1/delta_t * np.einsum('j,p,ip,jp,p->i', diff_hq_z_l, W_lG, phi1_lG, phi1_lG, diff_xi_x_l)
 
 
     # creating the Jacobian (a square matrix)
