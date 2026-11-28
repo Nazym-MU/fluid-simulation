@@ -101,7 +101,7 @@ class Mesh:
         self.p_unknown = np.arange(self.num_p_nodes)
         self.surface_unknown = self.surface_nodes[1:-1]
 
-    def plot(self, labels=True):
+    def plot(self, title=None, labels=True, filename=None):
         fig, ax = plt.subplots(figsize=(8, 5))
         ax.set_aspect('equal')
 
@@ -121,7 +121,12 @@ class Mesh:
         ax.set_xlabel('x')
         ax.set_ylabel('z')
         ax.set_title('Mesh')
-        plt.show()
+        ax.set_ylim(-self.height - 0.05, 0.2)
+        if filename:
+            fig.savefig(filename)
+            plt.close(fig)
+        else:
+            plt.show()
 
 
     

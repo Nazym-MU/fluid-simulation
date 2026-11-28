@@ -2,17 +2,19 @@ from constants import make_constants
 from mesh_maker import Mesh
 from solver import loop
 from quadrature import quadrature
-from plot import animate
 import time
+from PIL import Image
+import glob
 
 def main():
     params = make_constants(length=0.1, height=0.05, n_spines=19, layers=2)
     mesh = Mesh(params)
     quad = quadrature()
     start = time.time()
-    _, _, _, _, history = loop(params, mesh, quad, n_steps=1)
+    loop(params, mesh, quad, n_steps=10)
     print(f'Running 1 step: {time.time() - start}')
-    animate(history, mesh)
+    frames = [Image.open(f) for f in sorted(glob.glob('frames/step_*.png'))]
+    frames[0].save('animation.gif', save_all=True, append_images=frames[1:], duration=100, loop=0)
 
 if __name__ == '__main__':
     main()

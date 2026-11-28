@@ -1,4 +1,5 @@
 import numpy as np
+import os
 from residual import residual
 from jacobian import jacobian
 
@@ -31,9 +32,8 @@ def loop(params, mesh, quad, n_steps=100, delta_t=1e-2, tol_R=1e-9, tol_err_base
                         p[mesh.p_unknown],
                         mesh.coords[mesh.surface_unknown, 1] + params['H']])
 
-    # history for plots
-    history = {"t": [time], "coords": [mesh.coords.copy()], "u": [u.copy()], "w": [w.copy()]}
-    
+    os.makedirs('frames', exist_ok=True)
+
     print('Start the loop')
     for step in range(n_steps):
         print(f'step = {step}')
@@ -68,10 +68,7 @@ def loop(params, mesh, quad, n_steps=100, delta_t=1e-2, tol_R=1e-9, tol_err_base
 
         # update the time step and coordinates and unknown values
         time += delta_t
+        mesh.plot(labels=False, title=f't = {time:.2f}', filename=f'frames/step_{step:03d}.png')
         u_old, w_old, coords_old = u.copy(), w.copy(), mesh.coords.copy()
-        history['t'].append(time)
-        history['coords'].append(mesh.coords.copy())
-        history['u'].append(u.copy())
-        history['w'].append(w.copy())
 
-    return u, w, p, z_surface, history
+    return u, w, p, z_surface
