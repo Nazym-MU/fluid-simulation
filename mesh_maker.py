@@ -108,7 +108,7 @@ class Mesh:
         xs, zs = self.coords[:, 0], self.coords[:, 1]
 
         # triangle edges
-        ax.triplot(xs, zs, self.loc_to_glob[:, :3], color='b', lw=1)
+        # ax.triplot(xs, zs, self.loc_to_glob[:, :3], color='b', lw=1)
 
         # all velocity nodes
         ax.plot(xs, zs, 'ko', ms=4)
@@ -122,9 +122,8 @@ class Mesh:
         ax.set_ylabel('z')
         ax.set_title('Mesh')
         ax.set_ylim(-self.height - 0.05, 0.2)
-        if filename and step % 10 == 0:
-            fig.savefig(filename)
-            plt.close(fig)
+        fig.savefig(filename)
+        plt.close(fig)
 
 
     

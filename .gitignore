@@ -1,4 +1,5 @@
 __pycache__/
+frames/
 *.pyc
 .ipynb_checkpoints/
 .vscode/
