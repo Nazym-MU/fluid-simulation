@@ -216,37 +216,37 @@ def jacobian(mesh, quad, params, u, w, p, u_old, w_old, coords_old, delta_t):
 
 # 1st block row of the Jacobian (Mx)
     # derivative of Mx w.r.t u
-    JR[row_u:row_w, col_u:col_w] = diff_u_Mx[mesh.u_unknown][:, mesh.u_unknown]
+    JR[row_u:row_w, col_u:col_w] = diff_u_Mx[np.ix_(mesh.u_unknown, mesh.u_unknown)]
     # derivative of Mx w.r.t w
-    JR[row_u:row_w, col_w:col_p] = diff_w_Mx[mesh.u_unknown][:, mesh.w_unknown]
+    JR[row_u:row_w, col_w:col_p] = diff_w_Mx[np.ix_(mesh.u_unknown, mesh.w_unknown)]
     # derivative of Mx w.r.t p
-    JR[row_u:row_w, col_p:col_h] = diff_p_Mx[mesh.u_unknown][:, mesh.p_unknown]
+    JR[row_u:row_w, col_p:col_h] = diff_p_Mx[np.ix_(mesh.u_unknown, mesh.p_unknown)]
     # derivative of Mx w.r.t h
     JR[row_u:row_w, col_h:] =  diff_h_Mx[mesh.u_unknown]
-
+    JR
 # 2nd block row of the Jacobian (Mz)
     # derivative of Mz w.r.t u
-    JR[row_w:row_p, col_u:col_w] = diff_u_Mz[mesh.w_unknown][:, mesh.u_unknown]
+    JR[row_w:row_p, col_u:col_w] = diff_u_Mz[np.ix_(mesh.w_unknown, mesh.u_unknown)]
     # derivative of Mz w.r.t w
-    JR[row_w:row_p, col_w:col_p] = diff_w_Mz[mesh.w_unknown][:, mesh.w_unknown]
+    JR[row_w:row_p, col_w:col_p] = diff_w_Mz[np.ix_(mesh.w_unknown, mesh.w_unknown)]
     # derivative of Mz w.r.t p
-    JR[row_w:row_p, col_p:col_h] = diff_p_Mz[mesh.w_unknown][:, mesh.p_unknown]
+    JR[row_w:row_p, col_p:col_h] = diff_p_Mz[np.ix_(mesh.w_unknown, mesh.p_unknown)]
     # derivative of Mz w.r.t h
     JR[row_w:row_p, col_h:] =  diff_h_Mz[mesh.w_unknown]
 
 # 3rd block row of the Jacobian (C)
     # derivative of C w.r.t u
-    JR[row_p:row_h, col_u:col_w] = diff_u_C[mesh.p_unknown][:, mesh.u_unknown]
+    JR[row_p:row_h, col_u:col_w] = diff_u_C[np.ix_(mesh.p_unknown, mesh.u_unknown)]
     # derivative of C w.r.t w
-    JR[row_p:row_h, col_w:col_p] = diff_w_C[mesh.p_unknown][:, mesh.w_unknown]
+    JR[row_p:row_h, col_w:col_p] = diff_w_C[np.ix_(mesh.p_unknown, mesh.w_unknown)]
     # derivative of C w.r.t h
     JR[row_p:row_h, col_h:] =  diff_h_C[mesh.p_unknown]
 
 # 4th block row of the Jacobian (K)
     # derivative of K w.r.t u
-    JR[row_h:, col_u:col_w] = diff_u_K[mesh.surface_unknown][:, mesh.u_unknown]
+    JR[row_h:, col_u:col_w] = diff_u_K[np.ix_(mesh.surface_unknown, mesh.u_unknown)]
     # derivative of K w.r.t w
-    JR[row_h:, col_w:col_p] = diff_w_K[mesh.surface_unknown][:, mesh.w_unknown]
+    JR[row_h:, col_w:col_p] = diff_w_K[np.ix_(mesh.surface_unknown, mesh.u_unknown)]
     # derivative of K w.r.t h
     JR[row_h:, col_h:] =  diff_h_K[mesh.surface_unknown]
 
