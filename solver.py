@@ -65,6 +65,7 @@ def loop(params, mesh, quad, n_steps=100, delta_t=1e-2, tol_R=1e-9, tol_err_base
             norm_err = max(norm_err1, norm_err2)
             norm_R = np.linalg.norm(R, ord=np.inf) # largest error
             print(f't = {time}; attempt = {attempt}; residual = {norm_R:.2e}; error = {norm_err:.2e}')
+        if norm_R > tol_R: print('Newton did not converge')
         print('--------------------')
 
         # update the time step and coordinates and unknown values

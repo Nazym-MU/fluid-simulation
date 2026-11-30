@@ -11,12 +11,9 @@ def main():
     params = make_constants(length=0.1, height=0.05, n_spines=19, layers=2)
     mesh = Mesh(params)
     quad = quadrature()
-    times = []
-    for _ in range(100):
-        start = time.perf_counter()
-        loop(params, mesh, quad, n_steps=1)
-        times.append(time.perf_counter() - start)
-    print(f'Running time: {np.mean(times)} seconds')
+    start = time.perf_counter()
+    loop(params, mesh, quad, n_steps=100, delta_t=5)
+    print(f'Running time: {time.perf_counter() - start} seconds')
     frames = [Image.open(f) for f in sorted(glob.glob('frames/step_*.png'))]
     frames[0].save('animation.gif', save_all=True, append_images=frames[1:], duration=100, loop=0)
 

@@ -101,14 +101,16 @@ class Mesh:
         self.p_unknown = np.arange(self.num_p_nodes)
         self.surface_unknown = self.surface_nodes[1:-1]
 
-    def plot(self, title=None, labels=True, step = None, filename=None):
+    def plot(self, title=None, labels=True, step=None, filename=None):
         fig, ax = plt.subplots(figsize=(8, 5))
         ax.set_aspect('equal')
 
         xs, zs = self.coords[:, 0], self.coords[:, 1]
 
-        # triangle edges
-        # ax.triplot(xs, zs, self.loc_to_glob[:, :3], color='b', lw=1)
+        # quadratic interpolation
+        for nodes in self.loc_to_glob:
+            for (a, b), mid in {(0,1): 4, (1,2): 5, (2,0): 3}.items():
+                self.plot_edge(ax, nodes[a], nodes[mid], nodes[b])
 
         # all velocity nodes
         ax.plot(xs, zs, 'ko', ms=4)
@@ -122,11 +124,25 @@ class Mesh:
         ax.set_ylabel('z')
         ax.set_title('Mesh')
         ax.set_ylim(-self.height - 0.05, 0.2)
-        fig.savefig(filename)
-        plt.close(fig)
+        if filename:
+            fig.savefig(filename)
+            plt.close(fig)
+        else:
+            plt.show()
+
+    def plot_edge(self, ax, l, m, r):
+        xi = np.linspace(-1, 1, 40)
+        # 1D quadratic basis defined on [-1, 1], same as phi1_lG
+        phi_l, phi_m, phi_r = xi**2 / 2 - xi / 2, 1 - xi**2, xi**2 / 2 + xi/2
+        ax.set_aspect('equal')
+        xl, zl = self.coords[l]
+        xm, zm = self.coords[m]
+        xr, zr = self.coords[r]
+
+        ax.plot(xl * phi_l + xm * phi_m + xr * phi_r,
+                zl * phi_l + zm * phi_m + zr * phi_r, color='b')
 
 
-    
 if __name__ == '__main__':
     from constants import make_constants
     Mesh(make_constants(0.1, 0.05, 19, 2)).plot()
