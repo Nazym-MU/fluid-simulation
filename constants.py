@@ -1,4 +1,4 @@
-def make_constants(length, height, n_spines,  layers):
+def make_constants(length, height, n_spines, n_steps, layers, delta_t):
     '''
     Inputs:
     - layers: the number of rectangular cells in a single column; one rectangular cell = 2 triangles
@@ -40,7 +40,9 @@ def make_constants(length, height, n_spines,  layers):
                  'L': L,
                  'H': H, 
                  'n_spines': n_spines,
+                 'n_steps': n_steps,
                  'layers': layers,
+                 'delta_t': delta_t,
                  'U_dim': U_dim,
                  'T_dim': T_dim,
                  'P_dim': P_dim,

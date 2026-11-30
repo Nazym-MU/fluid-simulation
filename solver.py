@@ -3,7 +3,7 @@ import os
 from residual import residual
 from jacobian import jacobian
 
-def loop(params, mesh, quad, n_steps=100, delta_t=1e-2, tol_R=1e-9, tol_err_base=1e-4, max_attemps=20):
+def loop(params, mesh, quad, tol_R=1e-9, tol_err_base=1e-4, max_attemps=20):
     '''
     - delta_t: the time step; default set to 0.01
 
@@ -14,6 +14,8 @@ def loop(params, mesh, quad, n_steps=100, delta_t=1e-2, tol_R=1e-9, tol_err_base
     - max_attempts: the number of attemps per time step
     '''
     n = mesh.num_global_nodes
+    delta_t = params['delta_t']
+    n_steps = params['n_steps']
     lenU = len(mesh.u_unknown)
     lenW = len(mesh.w_unknown)
     lenP = len(mesh.p_unknown)
