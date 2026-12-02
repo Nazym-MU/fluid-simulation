@@ -8,7 +8,7 @@ import glob
 import numpy as np
 
 def main():
-    params = make_constants(length=0.1, height=0.05, n_spines=37, layers=2, delta_t=2, n_steps=100)
+    params = make_constants(length=0.1, height=0.05, n_spines=19, layers=2, delta_t=0.5, n_steps=5000)
     mesh = Mesh(params)
     quad = quadrature()
     start = time.perf_counter()
