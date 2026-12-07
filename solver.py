@@ -72,7 +72,7 @@ def loop(params, mesh, quad, tol_R=1e-9, tol_err_base=1e-4, max_attemps=20):
 
         # update the time step and coordinates and unknown values
         time += delta_t
-        if step % 50 == 0:
+        if step % 10 == 0:
             mesh.plot(labels=False, title=f't = {time:.2f}', step=step, filename=f'frames/step_{step:06d}.png')
         u_old, w_old, coords_old = u.copy(), w.copy(), mesh.coords.copy()
 
