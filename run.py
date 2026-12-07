@@ -5,7 +5,6 @@ from quadrature import quadrature
 import time
 from PIL import Image
 import glob
-import numpy as np
 
 def main():
     params = make_constants(length=0.1, height=0.05, n_spines=19, layers=2, delta_t=0.4, n_steps=3000)
