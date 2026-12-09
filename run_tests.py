@@ -1,3 +1,6 @@
+from test_jacobian_u import test_jacobian_u
+from test_jacobian_w import test_jacobian_w
+from test_jacobian_p import test_jacobian_p
 from test_jacobian_h import test_jacobian_h
 from constants import make_constants
 from mesh_maker import Mesh
@@ -23,7 +26,18 @@ def run_tests():
     w_old = np.ones(n) + 0.5 * np.random.random(n)
     p = np.ones(mesh.num_p_nodes) + 0.5 * np.random.random(mesh.num_p_nodes)
 
+    print('Tests for u')
+    test_jacobian_u(mesh, quad, params, u, w, p, u_old, w_old, coords_old, params['delta_t'])
+    print('--------')
+    print('Tests for w')
+    test_jacobian_w(mesh, quad, params, u, w, p, u_old, w_old, coords_old, params['delta_t'])
+    print('--------')
+    print('Tests for p')
+    test_jacobian_p(mesh, quad, params, u, w, p, u_old, w_old, coords_old, params['delta_t'])
+    print('--------')
+    print('Tests for h')
     test_jacobian_h(mesh, quad, params, z_surface, u, w, p, u_old, w_old, coords_old, params['delta_t'])
+    print('--------')
 
 if __name__ == '__main__':
     run_tests()
