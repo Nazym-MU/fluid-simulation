@@ -7,6 +7,11 @@ def make_constants(length, height, n_spines, n_steps, layers, delta_t):
     Returns:
     - A dictionary of parameters. Keys ending in '_dim' are dimensional and in SI units. All other keys are dimensionless.
     '''
+    # n_spines = odd check
+    if n_spines % 2 == 0:
+        raise ValueError(f"n_spines must be odd, got {n_spines}")
+
+
     # Dimensional constants
 
     g_dim = 9.8 # m/s^2
