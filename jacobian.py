@@ -92,13 +92,13 @@ def jacobian(mesh, quad, params, u, w, p, u_old, w_old, coords_old, delta_t):
             diff_h_Mx[nodes, qq - 1] += Re * np.einsum('j,k,p,ip,kp,pj->i', u_e, u_e, W_G, phi_G, phi_G, T_diffz)
             diff_h_Mx[nodes, qq - 1] += Re / delta_t * np.einsum('j,k,p,ip,jp,pk->i', diff_hq_z_e, u_e, W_G, phi_G, phi_G, Tx)
             diff_h_Mx[nodes, qq - 1] += Re * np.einsum('j,p,ip,jp,p->i', u_dot_e, W_G, phi_G, phi_G, diff_det_Je)
+            diff_h_Mx[nodes, qq - 1] -= np.einsum('j,p,jp,pi->i', p[mesh.loc_to_glob_p[ee]], W_G, psi_G, T_diffz)
             diff_h_Mx[nodes, qq - 1] += 2 * np.einsum('j,p,pi,pj,p->i', u_e, W_G, T_diffz, Tz, 1/det_Je)
             diff_h_Mx[nodes, qq - 1] += 2 * np.einsum('j,p,pi,pj,p->i', u_e, W_G, Tz, T_diffz, 1/det_Je)
             diff_h_Mx[nodes, qq - 1] -= 2 * np.einsum('j,p,pi,pj,p,p,p->i', u_e, W_G, Tz, Tz, diff_det_Je, 1/det_Je, 1/det_Je)
             diff_h_Mx[nodes, qq - 1] -= np.einsum('j,p,pi,pj,p,p,p->i', u_e, W_G, Tx, Tx, diff_det_Je, 1/det_Je, 1/det_Je)
             diff_h_Mx[nodes, qq - 1] -= np.einsum('j,p,pi,pj,p->i', w_e, W_G, Tx, T_diffz, 1/det_Je)
             diff_h_Mx[nodes, qq - 1] += np.einsum('j,p,pi,pj,p,p,p->i', w_e, W_G, Tx, Tz, diff_det_Je, 1/det_Je, 1/det_Je)
-            diff_h_Mx[nodes, qq - 1] -= np.einsum('j,p,jp,pi->i', p[mesh.loc_to_glob_p[ee]], W_G, psi_G, T_diffz)
 
 
         # derivative of Mz
@@ -191,6 +191,31 @@ def jacobian(mesh, quad, params, u, w, p, u_old, w_old, coords_old, delta_t):
             # KBC
             diff_h_K[nodes_1, qq - 1] -= np.einsum('j,p,ip,jp,p->i', u_le, W_lG, phi1_lG, phi1_lG, diff_hq_diff_xi_z_l)
             diff_h_K[nodes_1, qq - 1] -= 1/delta_t * np.einsum('j,p,ip,jp,p->i', diff_hq_z_l, W_lG, phi1_lG, phi1_lG, diff_xi_x_l)
+
+            # endpoints (all variables with a suffix -end)
+            if ee == 0:
+                d = np.array([-3/2, 2, -1/2])
+                diff_xi_x_end = d @ x_le
+                diff_xi_z_end = d @ z_le
+                J_end = np.sqrt(diff_xi_x_end**2 + diff_xi_z_end**2)
+                diff_hq_diff_xi_z_end = d @ diff_hq_z_l
+                diff_hq_J_end = diff_xi_z_end * diff_hq_diff_xi_z_end / J_end
+
+                diff_h_Mx[nodes_1[0], qq - 1] -= 1/Ca * diff_xi_x_end * diff_hq_J_end / J_end**2
+                diff_h_Mz[nodes_1[0], qq - 1] += 1/Ca * diff_hq_diff_xi_z_end / J_end
+                diff_h_Mz[nodes_1[0], qq - 1] -= 1/Ca * diff_xi_z_end * diff_hq_J_end / J_end**2
+
+            if ee == len(mesh.loc_to_glob_1) - 1:
+                d = np.array([1/2, -2, 3/2])
+                diff_xi_x_end = d @ x_le
+                diff_xi_z_end = d @ z_le
+                J_end = np.sqrt(diff_xi_x_end**2 + diff_xi_z_end**2)
+                diff_hq_diff_xi_z_end = d @ diff_hq_z_l
+                diff_hq_J_end = diff_xi_z_end * diff_hq_diff_xi_z_end / J_end
+
+                diff_h_Mx[nodes_1[-1], qq - 1] += 1/Ca * diff_xi_x_end * diff_hq_J_end / J_end**2
+                diff_h_Mz[nodes_1[-1], qq - 1] -= 1/Ca * diff_hq_diff_xi_z_end / J_end
+                diff_h_Mz[nodes_1[-1], qq - 1] += 1/Ca * diff_xi_z_end * diff_hq_J_end / J_end**2
 
 
     # creating the Jacobian (a square matrix)

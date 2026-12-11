@@ -121,5 +121,24 @@ def residual(mesh, quad, params, u, w, p, u_old, w_old, coords_old, delta_t):
         K[nodes_1] += np.einsum('j,p,ip,jp,p->i', w_le, W_lG, phi1_lG, phi1_lG, diff_xi_x_l)
         K[nodes_1] -= np.einsum('j,p,ip,jp,p->i', z_dot_le, W_lG, phi1_lG, phi1_lG, diff_xi_x_l)
 
+        # endpoints (all variables with a suffix -end)
+        if ee == 0:
+            d = np.array([-3/2, 2, -1/2])
+            diff_xi_x_end = d @ x_le
+            diff_xi_z_end = d @ z_le
+            J_end = np.sqrt(diff_xi_x_end**2 + diff_xi_z_end**2)
+
+            Mx[nodes_1[0]] += 1/Ca * diff_xi_x_end / J_end
+            Mz[nodes_1[0]] += 1/Ca * diff_xi_z_end / J_end
+
+        if ee == len(mesh.loc_to_glob_1) - 1:
+            d = np.array([1/2, -2, 3/2])
+            diff_xi_x_end = d @ x_le
+            diff_xi_z_end = d @ z_le
+            J_end = np.sqrt(diff_xi_x_end**2 + diff_xi_z_end**2)
+
+            Mx[nodes_1[-1]] -= 1/Ca * diff_xi_x_end / J_end
+            Mz[nodes_1[-1]] -= 1/Ca * diff_xi_z_end / J_end
+
     # return the values for the unknown indices
     return np.concatenate([Mx[mesh.u_unknown], Mz[mesh.w_unknown], C, K[mesh.surface_unknown]])

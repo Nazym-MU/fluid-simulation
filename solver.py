@@ -27,7 +27,6 @@ def loop(params, mesh, quad, tol_R=1e-9, tol_err_base=1e-4, max_attemps=20):
     p = np.zeros(mesh.num_p_nodes)
     coords_old = mesh.coords.copy()
     z_surface = mesh.coords[mesh.surface_nodes, 1].copy()
-    norm_err = float('inf')
     tol_err = tol_err_base
     x = np.concatenate([u[mesh.u_unknown],
                         w[mesh.w_unknown],
@@ -56,7 +55,6 @@ def loop(params, mesh, quad, tol_R=1e-9, tol_err_base=1e-4, max_attemps=20):
             p[mesh.p_unknown] = x[lenU + lenW:lenU + lenW + lenP]
             z_surface[1:-1] = x[lenU + lenW + lenP:] - params['H'] # turn the depths into surface elevation by subtracting H
             # relocate mesh
-            prev = mesh.coords[:, 1]
             mesh.coordinates_matrix(z_surface)
             # updated residual
             R = residual(mesh, quad, params, u, w, p, u_old, w_old, coords_old, delta_t)
