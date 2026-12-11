@@ -97,9 +97,10 @@ class Mesh:
 
         col, row = gn // n, gn % n
         on_wall = (col == 0) | (col == self.n_spines - 1) | (row == 0)
-        self.u_unknown = self.w_unknown = gn[~on_wall]
+        self.u_unknown = gn[~on_wall]
+        self.w_unknown = gn[~(row == 0)]
         self.p_unknown = np.arange(self.num_p_nodes)
-        self.surface_unknown = self.surface_nodes[1:-1]
+        self.surface_unknown = self.surface_nodes
 
     def plot(self, title=None, labels=True, step=None, filename=None):
         fig, ax = plt.subplots(figsize=(8, 5))

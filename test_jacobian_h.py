@@ -24,4 +24,4 @@ def test_jacobian_h(mesh, quad, params, z_surface, u, w, p, u_old, w_old, coords
         mesh.coordinates_matrix(z_surface)
 
         J_numerical = (R_forward - R_backward) / (2 * length * pert)
-        print(qq, np.max(np.abs(J_numerical - JR[:, len(mesh.u_unknown) + len(mesh.w_unknown) + len(mesh.p_unknown) + qq - 1])))
+        print(qq, np.max(np.abs(J_numerical - JR[:, len(mesh.u_unknown) + len(mesh.w_unknown) + len(mesh.p_unknown) + qq])))

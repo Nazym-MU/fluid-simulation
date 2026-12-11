@@ -53,7 +53,7 @@ def loop(params, mesh, quad, tol_R=1e-9, tol_err_base=1e-4, max_attemps=20):
             u[mesh.u_unknown] = x[:lenU]
             w[mesh.w_unknown] = x[lenU:lenU + lenW]
             p[mesh.p_unknown] = x[lenU + lenW:lenU + lenW + lenP]
-            z_surface[1:-1] = x[lenU + lenW + lenP:] - params['H'] # turn the depths into surface elevation by subtracting H
+            z_surface = x[lenU + lenW + lenP:] - params['H'] # turn the depths into surface elevation by subtracting H
             # relocate mesh
             mesh.coordinates_matrix(z_surface)
             # updated residual

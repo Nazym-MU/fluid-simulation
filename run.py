@@ -7,7 +7,7 @@ from PIL import Image
 import glob
 
 def main():
-    params = make_constants(length=0.1, height=0.05, n_spines=37, layers=4, delta_t=0.3, n_steps=500)
+    params = make_constants(length=0.1, height=0.05, n_spines=37, layers=4, delta_t=0.3, n_steps=2000)
     mesh = Mesh(params)
     quad = quadrature()
     start = time.perf_counter()
